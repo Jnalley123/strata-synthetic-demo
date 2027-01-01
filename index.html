@@ -799,6 +799,24 @@ dialog p{font-size:14px}
 #routeList{padding:0;width:min(475px,94vw);max-height:88dvh;overflow:auto}
 #routeList button{float:none}
 #routeList section{padding-top:6px}
+#haulCalc{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:10px}
+.costHead,.returnField,#routePanel #editCost{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.costHead h3{font-size:16px}
+#clearCost{border:none;background:transparent;color:var(--mint);font-size:13px;padding:0 5px}
+.costFields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.costFields label{font-weight:600;min-width:0;font-size:13px}
+.costFields input{display:block;background:#091623;border:1px solid #496375;border-radius:8px;width:100%;padding:9px;margin-top:4px;font-size:16px;cursor:text}
+.costFields input[aria-invalid=true]{border-color:#ffba79}
+.returnField{justify-content:flex-start;cursor:pointer;font-size:13px;min-height:40px;margin-top:3px}
+.returnField input{flex:none}
+#costHint,#routeBasis{font-size:12px;margin:0}
+#haulCalc:has([aria-invalid=true]) #costHint{color:#ffba79}
+#currentCost,#routePanel #editCost{background:#113738;color:var(--mint);font-size:13px;font-weight:600;padding:8px 10px;border-radius:8px;text-align:left;margin-top:8px;overflow-wrap:anywhere}
+#routePanel #editCost{width:100%;border-color:#3a7069}
+#costAction{color:#fff;font-size:12px;flex:none}
+#routeCost{text-wrap:balance}
+#routeRows button>span{overflow-wrap:anywhere;min-width:0}
+#routeRows button strong{text-align:right;white-space:normal;overflow-wrap:anywhere;max-width:48%;flex:none;font-variant-numeric:tabular-nums}
 #routeCoverage{color:var(--mint);font-size:12px;margin:10px 0}
 #routeQuery{width:100%;border:1px solid #435c6e;border-radius:8px;background:#091623;padding:10px;font-size:16px}
 #routeRows{margin-top:10px}
@@ -821,7 +839,8 @@ dialog p{font-size:14px}
 #driveMiles{color:var(--mint);font-size:21px;font-variant-numeric:tabular-nums}
 #directMiles{font-size:12px;color:var(--muted)}
 #routeChoices{margin:9px 0}
-#routeChoices button{flex:1;padding:0 3px}
+#routeChoices button{flex:1;min-width:0;padding:5px 2px;flex-direction:column;gap:1px}
+#routeChoices strong{font-size:14px;color:inherit;max-width:100%;overflow-wrap:anywhere}
 #routeChoices button[aria-pressed=true]{color:#102330;background:var(--mint)}
 #fromRoad{color:#ffda73}
 #toRoad{color:#8cece1}
@@ -1259,23 +1278,78 @@ function installRoutes(sand,records){
  const chooser=document.createElement('dialog');
  chooser.id='routeList';chooser.setAttribute('aria-labelledby','routeTitle');
  chooser.innerHTML='<div class="dcHeader"><h2 id="routeTitle">Truck routes</h2><button id="routeClose">Done</button></div>'+
-  '<section><p>Estimated one-way road miles, shortest example first. A is a road point in a gold sand unit. B is a road point near the project. Neither is a verified gate.</p>'+
+  `<section><div id="haulCalc">
+   <div class="costHead"><h3>Haul cost calculator</h3><button id="clearCost">Clear</button></div>
+   <div class="costFields">
+    <label>USD per mile<input id="mileRate" inputmode="decimal" autocomplete="off" placeholder="e.g. 4.00" aria-describedby="costHint"></label>
+    <label>US tons per truck<input id="loadTons" inputmode="decimal" autocomplete="off" placeholder="e.g. 20" aria-describedby="costHint"></label>
+   </div>
+   <label class="returnField"><input id="chargeReturn" type="checkbox" checked> Include return at the same miles and rate</label>
+   <p id="costHint" role="status"></p>
+   <div id="currentCost" aria-live="polite" hidden></div>
+  </div>
+  <p id="routeBasis">Shortest example per project · One-way road miles between approximate points. Gates unverified.</p>`+
   '<p id="routeCoverage"></p><input type="search" id="routeQuery" placeholder="Find a project or county" aria-label="Search truck routes"><div id="routeRows"></div></section>';
  document.body.append(chooser);
  $('dcOptions').insertAdjacentHTML('beforebegin','<button id="routesOpen">Truck routes</button>');
  $('summary').insertAdjacentHTML('beforeend',
   '<div id="routePanel" hidden><div class="routeTitle"><span>TRUCK ROUTE · ESTIMATE</span><button id="routeExit">Exit</button></div>'+
   '<h2 id="routeName"></h2><div id="routeNumbers"><strong id="driveMiles"></strong><span id="directMiles"></span></div>'+
-  '<div id="routeChoices"></div><p id="fromRoad"></p><p id="toRoad"></p><p id="routeVia"></p>'+
+  '<div id="routeChoices"></div><button id="editCost" aria-haspopup="dialog"><span id="routeCost"></span><span id="costAction"></span></button>'+
+  '<p id="fromRoad"></p><p id="toRoad"></p><p id="routeVia"></p>'+
   '<p class="note">Road points only · Gates and truck access unverified. No dispatch guidance.</p>'+
   '<div class="routeBottom"><button id="routeMore">Other projects</button><button id="routeFit">Fit route</button><button id="routeHelp">Method</button></div></div>');
  $('details').insertAdjacentHTML('afterbegin','<div id="truckNotes"><h3>Truck mileage assumptions</h3>'+
   '<p>Valhalla 3.9.3 truck profile on the Dec 31, 2026 <a href="https://download.geofabrik.de/north-america/us/texas/" target="_blank" rel="noopener noreferrer">Geofabrik Texas extract</a>. Road and route data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> under <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>.</p>'+
   '<p>Assumed loaded truck · 5 axles, 36.29 metric tons gross, 9.07 metric tons per axle limit in the model, height 4.11 m, width 2.6 m, length 21.64 m. The model prefers designated truck routes and uses mapped restrictions. Restrictions, closures and bridge data may be incomplete. Verify actual gates, permits, load limits and clearances with the operator and <a href="https://www.txdot.gov/data-maps/load-zoning.html" target="_blank" rel="noopener noreferrer">TxDOT</a> before dispatch.</p>'+
   '<p>STRATA samples Census 2024 secondary roads inside mapped gold sand units. It tests distinct nearby origins on the Texas road network and keeps up to two one-way examples per project. Examples can extend beyond 50 miles. The rings measure straight-line proximity to geology. Route mileage uses the road network between A and B only. The remaining offset to the rounded campus marker is excluded.</p>'+
-  '<p>Road points do not establish mine entrances, loading areas, sand availability or site access. Actual haul distances require verified pickup and delivery gates. No return trip or live traffic is included.</p></div>');
+  '<p>Road points do not establish mine entrances, loading areas, sand availability or site access. Actual haul distances require verified pickup and delivery gates. Road miles exclude the return trip and live traffic.</p>'+
+  '<h3>Haul cost per US short ton</h3><p>Multiply one-way road miles by the rate per truck-mile. Double that amount only if billing an equal return. Divide by tons of sand delivered per load. The return is an assumption. Payload changes pricing only and does not adjust the truck route or verify load limits. Allow separately for gate access, waiting, tolls, material and other charges outside your rate.</p></div>');
  $('details').prepend($('close'));
  document.querySelector('.credit').innerHTML='STRATA · USGS · Census · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>';
+ // Keep the inputs in this tab only. Scale before multiplying to avoid
+ // floating-point errors at half-cent boundaries, then round each result once.
+ const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+ function thousandths(input){
+  const raw=input.value.trim();
+  const value=/^(?:\d{1,5}(?:\.\d{0,3})?|\.\d{1,3})$/.test(raw)?Math.round(Number(raw)*1000):0;
+  input.setAttribute('aria-invalid',String(!!raw&&!value));
+  return value;
+ }
+ let quote=null;
+ function calculate(){
+  const rate=thousandths($('mileRate')),tons=thousandths($('loadTons'));
+  const legs=$('chargeReturn').checked?2:1;
+  quote=rate&&tons?r=>{
+   const tenths=Math.round(r.miles*10)*legs;
+   const amount=tenths*rate;
+   const billed=(tenths/10).toFixed(1)+(legs===2?' mi round trip':' mi one way');
+   return {billed,load:usd.format(amount/10000),ton:usd.format(amount/(10*tons))};
+  }:null;
+  const invalid=$('haulCalc').querySelector('[aria-invalid=true]');
+  $('costHint').textContent=invalid?'Use positive numbers with up to 5 whole digits and 3 decimal places.':
+   quote?(legs===2?'Round trip':'One way')+' · Haul only. Excludes gate access and extra fees.':
+   'Enter both values to price every route. Use sand payload only.';
+  $('currentCost').hidden=!active()||!quote;
+  if(active()){
+   priceRoute();
+   if(quote)$('currentCost').textContent=activeSite.label+' · Origin '+(option+1)+' · '+quote(route()).ton+'/ton · '+$('routeCost').textContent;
+  }
+  list();
+ }
+ function priceRoute(){
+  const cost=quote?.(route());
+  $('routeCost').textContent=cost?cost.load+'/load · '+cost.billed:'Haul cost calculator';
+  $('costAction').textContent=cost?'Edit':'Set rate';
+  [...$('routeChoices').children].forEach((b,i)=>{
+   const r=records[activeSite.label][i];
+   b.textContent='Origin '+(i+1)+' · '+r.miles.toFixed(1)+' mi';
+   if(quote){
+    const price=document.createElement('strong');
+    price.textContent=quote(r).ton+'/ton';b.append(price);
+   }
+  });
+ }
  function list(){
   const q=$('routeQuery').value.trim().toLowerCase();
   const options=rows.filter(s=>available(s)&&(s.label+' '+s.county).toLowerCase().includes(q))
@@ -1288,13 +1362,19 @@ function installRoutes(sand,records){
    const line=document.createElement('small');
    line.textContent=s.county+' County · '+(s.records.some(r=>r[0]==='build')?'Construction':'Planned')+' · '+records[s.label][0].unit+
     (records[s.label][0].gap>2?' · Over 2 mi from marker':'');
-   name.append(line);mi.textContent=records[s.label][0].miles.toFixed(1)+' mi';
+   const first=records[s.label][0];
+   name.append(line);mi.textContent=first.miles.toFixed(1)+' mi';
+   if(quote){
+    const miles=document.createElement('small');
+    miles.textContent=mi.textContent+' one way';
+    mi.textContent=quote(first).ton+'/ton';mi.append(miles);
+   }
    card.append(name,mi);card.onclick=()=>{chooser.close();pick(s)};$('routeRows').append(card);
   }
   if(!options.length)$('routeRows').textContent='No matching routes. Check the search, map and project filters. Town and county references are excluded.';
  }
  function open(){
-  $('routeQuery').value='';list();chooser.showModal();chooser.scrollTop=0;
+  $('routeQuery').value='';calculate();chooser.showModal();chooser.scrollTop=0;
  }
  function sync(current){
   rows=current;
@@ -1317,7 +1397,6 @@ function installRoutes(sand,records){
   $('routeChoices').replaceChildren();
   records[s.label].forEach((r,i)=>{
    const b=document.createElement('button');
-   b.textContent='Origin '+(i+1)+' · '+r.miles.toFixed(1)+' mi';
    b.onclick=()=>{option=i;show()};$('routeChoices').append(b);
   });
   show();
@@ -1326,6 +1405,7 @@ function installRoutes(sand,records){
   const r=route();
   $('driveMiles').textContent=r.miles.toFixed(1)+' mi one way';
   $('directMiles').textContent=r.direct.toFixed(1)+' mi direct';
+  priceRoute();
   [...$('routeChoices').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===option)));
   $('fromRoad').textContent='A · Road in '+sand.units[r.unit][0]+' ('+r.unit+')';
   $('toRoad').textContent='B · Road '+(r.gap<.01?'<0.01':r.gap.toFixed(2))+' mi from campus marker · gap excluded';
@@ -1367,6 +1447,12 @@ function installRoutes(sand,records){
   }
   ctx.restore();
  }
+ $('haulCalc').oninput=calculate;
+ $('clearCost').onclick=()=>{
+  $('mileRate').value=$('loadTons').value='';$('chargeReturn').checked=true;
+  calculate();$('mileRate').focus();
+ };
+ $('editCost').onclick=()=>{open();$('mileRate').focus();$('mileRate').select()};
  $('routeQuery').oninput=list;$('routeClose').onclick=()=>chooser.close();
  $('routesOpen').onclick=$('routeMore').onclick=open;
  $('routeExit').onclick=()=>select('');
