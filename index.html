@@ -17,13 +17,13 @@ async function review(){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),16000);
  try{
-  const res=await fetch('https://essential-incurred-crucial-firefox.trycloudflare.com/map-4e6469ac41c804984c06',{signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',integrity:'sha256-5t9TH8CqqwxzPQndvujoG+EKw3j2rbo71lhZpXow2yo='});
+  const res=await fetch('https://heads-contests-aircraft-expansys.trycloudflare.com/map-e5c18536c4c020fd8f71',{signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',integrity:'sha256-a+Tp2aoWDMxi4yVEkAZSG6kFvwCADbU0vtY7EPDZ+0k='});
   if(!res.ok)throw new Error('Unavailable');
   const html=await res.text();
   const seconds=Number(res.headers.get('X-Seconds-Left'));
   if(!(seconds>0&&seconds<=7200))return original();
   const frame=document.createElement('iframe');
-  frame.title="STRATA · Texas sand geology, well logs, Bell model and data centers";
+  frame.title="STRATA · Texas sand geology, haul radii, well logs, Bell model and data centers";
   frame.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox');
   frame.srcdoc=html;
   document.title='STRATA · Texas counties';
