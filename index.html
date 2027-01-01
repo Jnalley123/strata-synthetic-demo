@@ -808,6 +808,14 @@ dialog p{font-size:14px}
 #priceFields{margin-top:9px}
 #priceHint{font-size:12px;margin:6px 0}
 #priceFields:has([aria-invalid=true]) #priceHint{color:#ffba79}
+#sandLimits:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px;gap:6px 12px;background:#113738;border:1px solid #32665e;border-radius:9px;margin:9px 0}
+#sandLimits h4{grid-column:1/-1;margin:0;color:#e8fffa;font-size:14px}
+#sandLimits div{font-size:12px;color:#c0d8db;overflow-wrap:anywhere}
+#sandLimits div+div{border-left:1px solid #39635f;padding-left:12px}
+#sandLimits strong{display:block;font-weight:700;color:var(--mint);font-size:19px;font-variant-numeric:tabular-nums}
+#sandLimits small{font-size:12px;color:#d1f7ec}
+#sandLimits .overLimit{color:#ffc28f}
+#routeChoices button[aria-pressed=false] .limitNote,#routeRows .limitNote{color:var(--mint)}
 #deliveryResults{font-size:13px;font-variant-numeric:tabular-nums}
 #deliveryResults>div{display:grid;grid-template-columns:1fr 1.2fr 1.2fr;gap:6px;padding:3px 0}
 #deliveryResults span{min-width:0;overflow-wrap:anywhere;text-align:right}
@@ -894,6 +902,8 @@ dialog p{font-size:14px}
  #routePanel:has(.targetNote) #routeChoices button{line-height:1.23}
  #routePanel:has(.targetNote) .routeBottom{margin-top:5px}
  #routePanel:has(.targetNote) #editCost{margin-top:4px;padding:5px 8px}
+ #routePanel:has(.limitNote) #routeChoices button{gap:0;padding:3px 2px}
+ #routePanel:has(.limitNote) #routeChoices strong+strong{margin:0;padding-top:1px}
 }
 @media(max-height:670px),(max-width:360px){
  #routePanel h2{font-size:16px}
@@ -1338,8 +1348,8 @@ function installRoutes(sand,records){
     <select id="priceProject"><option value="">Choose a project to price sand</option></select>
     <div id="priceFields" hidden>
      <div class="costFields">
-      <label><span id="originOne"></span><input id="sandPrice1" inputmode="decimal" autocomplete="off" placeholder="Price per ton" aria-describedby="priceHint"></label>
-      <label><span id="originTwo"></span><input id="sandPrice2" inputmode="decimal" autocomplete="off" placeholder="Price per ton" aria-describedby="priceHint"></label>
+      <label><span id="originOne"></span><input id="sandPrice1" inputmode="decimal" autocomplete="off" placeholder="Pickup quote" aria-describedby="priceHint"></label>
+      <label><span id="originTwo"></span><input id="sandPrice2" inputmode="decimal" autocomplete="off" placeholder="Pickup quote" aria-describedby="priceHint"></label>
       <label class="saleField">Selling price / ton
        <input id="sellPrice" inputmode="decimal" autocomplete="off" placeholder="Optional · USD" aria-describedby="priceHint">
       </label>
@@ -1348,6 +1358,7 @@ function installRoutes(sand,records){
       </label>
      </div>
      <p id="priceHint" role="status"></p>
+     <div id="sandLimits" aria-live="polite" hidden></div>
      <div id="deliveryResults" aria-live="polite"></div>
      <button id="viewPriced">View project on map</button>
     </div>
@@ -1376,6 +1387,7 @@ function installRoutes(sand,records){
   '<h3>Delivered cost</h3><p>Enter a pickup price for each origin, excluding freight. Sand costs cover only the tons ordered. Delivered cost adds sand and hauling, each rounded to cents. The delivered average divides that sum by ordered tons. Savings compare the two displayed amounts for the same project. Without an order size the calculator compares per-ton costs assuming a full truck. Prices are your estimates, kept in this tab until cleared or refreshed. Verify availability and any extra fees.</p></div>');
  $('truckNotes').insertAdjacentHTML('beforeend','<h3>Estimated gross profit</h3><p>Both origins use the same delivered selling price. Sales revenue covers the actual tons ordered. Gross profit subtracts sand and haul costs from sales revenue. Divide profit by tons sold for profit per ton, or by revenue for gross margin. Zero revenue has no defined margin. Without a quantity, per-ton figures assume a full truck. Expenses outside the entered prices and rates are excluded.</p>');
  $('truckNotes').insertAdjacentHTML('beforeend','<h3>Target gross margin</h3><p>Enter a percentage from 0 to 99.99 for this project. The required delivered price is the lowest whole-cent price per US ton that meets the target. Margin is profit divided by sales revenue. A 25% target leaves 75% of revenue to cover delivered costs.</p><p>With an order size, the calculation uses actual tons sold, full-trip billing for partial loads and revenue rounded to cents. Without an order size it uses full-load cost per ton. The current price is checked before rounding the margin for display.</p>');
+ $('truckNotes').insertAdjacentHTML('beforeend','<h3>Maximum sand purchase price</h3><p>Enter the delivered selling price and target gross margin to calculate the highest pickup price per US ton at each origin. The calculator reserves the target profit from revenue, then subtracts freight. Without a quantity it assumes a full truck. For an order it uses actual tons, full trips and invoices rounded to cents. Prices are capped at the highest whole cent that meets the target. A zero limit requires free sand. If freight alone exceeds the budget, no pickup price works. Allow for costs outside your inputs before making an offer.</p>');
  $('details').prepend($('close'));
  document.querySelector('.credit').innerHTML='STRATA · USGS · Census · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>';
  // Keep the inputs in this tab only. Scale before multiplying to avoid
@@ -1463,9 +1475,54 @@ function installRoutes(sand,records){
   if(values.some(v=>v==null)||records[label].length!==2)return null;
   return records[label].map((r,i)=>quote(r).withSand(values[i],sale,margin));
  }
+ // Purchase limits depend on freight, the sales bid and target, even before either quote is known.
+ function sandLimits(label){
+  const raw=prices.get(label);
+  if(!raw||!quote||$('totalTons').getAttribute('aria-invalid')==='true')return null;
+  const sale=readPrice(raw[2]),margin=readMargin(raw[3]);
+  if(sale==null||margin==null)return null;
+  return records[label].map((route,i)=>{
+   const freight=quote(route),max=freight.maxSand(sale,margin);
+   const price=readPrice(raw[i]);
+   if(max===null)return {text:'Zero revenue',detail:'Margin undefined',warn:true};
+   if(max<0n)return {text:'Haul too high',detail:'Even with free sand',warn:true};
+   const result={text:dollars(max),detail:max===0n?'Free sand only':''};
+   if(price!=null){
+    // A supplier can quote fractions of a cent. Compare those at their full precision.
+    if(price%10n){
+     result.warn=!freight.withSand(price,sale,margin).target.met;
+     result.detail=result.warn?'Quote over budget':'Quote within budget';
+    }else{
+     const gap=max-price/10n;
+     result.warn=gap<0n;
+     result.detail=gap===0n?'Quote at limit':'Quote '+dollars(gap<0n?-gap:gap)+(result.warn?' over':' under');
+    }
+   }
+   return result;
+  });
+ }
+ function showLimits(limits){
+  const box=$('sandLimits');
+  box.hidden=!limits;
+  box.replaceChildren();
+  if(!limits)return;
+  const title=document.createElement('h4');
+  title.textContent='Maximum sand pickup price per US ton';
+  box.append(title);
+  limits.forEach((limit,i)=>{
+   const column=document.createElement('div'),value=document.createElement('strong'),detail=document.createElement('small');
+   column.textContent='Origin '+(i+1);
+   value.textContent=limit.text;
+   detail.textContent=limit.detail;
+   if(limit.warn)detail.className='overLimit';
+   column.append(value,detail);box.append(column);
+  });
+ }
  function showPrices(){
   const site=selected(),box=$('deliveryResults');
   box.replaceChildren();
+  const limits=site&&sandLimits(site.label);
+  showLimits(limits);
   if(!site)return;
   const values=inputs.map(input=>{
    const value=input===$('targetMargin')?readMargin(input.value):readPrice(input.value);
@@ -1475,11 +1532,12 @@ function installRoutes(sand,records){
   const margin=values.pop(),sale=values.pop(),costs=delivered(site.label);
   $('priceHint').textContent=margin===undefined?'Enter a target margin from 0 to 99.99% with up to two decimal places.':
    values.includes(undefined)?'Use 0 to 99,999.999 without currency symbols or commas.':
-   values.includes(null)?'Enter both pickup prices before freight. Use 0 only if sand is free.':
-   !costs?'Check the trucking inputs above to compare delivered costs.':
    sale===undefined?'Use a selling price from 0 to 99,999.999 without symbols or commas.':
-   margin!=null?'Minimum selling price for a '+costs[0].target.margin+' gross margin '+(loads?'on this order.':'on a full load.')+
-    (costs[0].profit?.margin==='N/A'?' Margin is undefined at zero revenue.':''):
+   limits?(loads?'Order includes full trips for partial loads.':'Assumes a full truck.')+' Only sand and haul costs are included.':
+   sale!=null&&margin!=null?'Check trucking inputs above to calculate maximum sand prices.':
+   values.includes(null)?'Enter selling price and target margin for the maximum sand price. Pickup quotes are optional.':
+   !costs?'Check the trucking inputs above to compare delivered costs.':
+   margin!=null?'Minimum selling price for a '+costs[0].target.margin+' gross margin '+(loads?'on this order.':'on a full load.'):
    sale!=null?(loads?'Gross profit deducts only sand and hauling costs.':'Full-load estimate. Enter total tons for total profit.')+
     (costs[0].profit.margin==='N/A'?' Margin is undefined at zero revenue.':''):
    loads?'Delivery includes sand and haul for the order.':'Full-load estimate per ton. Add total tons for order costs.';
@@ -1533,6 +1591,20 @@ function installRoutes(sand,records){
    const amount=tenths*rate;
    const billed=(tenths/10).toFixed(1)+(legs===2?' mi round trip':' mi one way');
    const cents=(BigInt(amount)*BigInt(loads)+50n)/100n;
+   function maxSand(sale,margin){
+    const share=10000n-margin;
+    if(loads){
+     const quantity=BigInt(total),revenue=rounded(sale*quantity,10000n);
+     if(!revenue)return null;
+     const budget=revenue*share/10000n-cents;
+     // A supplier invoice rounds up at budget + 0.5 cents. Stay strictly below it.
+     return budget<0n?-1n:(budget*1000n+499n)/quantity;
+    }
+    if(!sale)return null;
+    // Keep the full-load freight rate unrounded until the final cents-per-ton floor.
+    const budget=sale*share*BigInt(tons)-BigInt(amount)*1000000n;
+    return budget<0n?-1n:budget/(100000n*BigInt(tons));
+   }
    function withSand(price,sale,margin){
     if(!loads){
      const exact=BigInt(amount)*100n+price*BigInt(tons),scale=10n*BigInt(tons);
@@ -1544,7 +1616,7 @@ function installRoutes(sand,records){
     return {cents:sum,sand:dollars(sand),haul:dollars(cents),total:dollars(sum),
      ton:dollars(rounded(sum*1000n,BigInt(total))),...pricing(sum,sale,BigInt(total),margin)};
    }
-   return {billed,load:usd.format(amount/10000),ton:usd.format(amount/(10*tons)),partial,cents,total:dollars(cents),withSand};
+   return {billed,load:usd.format(amount/10000),ton:usd.format(amount/(10*tons)),partial,cents,total:dollars(cents),withSand,maxSand};
   }:null;
   const invalid=$('haulCalc').querySelector(':scope > .costFields [aria-invalid=true]');
   $('costHint').textContent=invalid===$('totalTons')?'Use a positive total up to 999,999,999.999 US tons.':
@@ -1568,11 +1640,12 @@ function installRoutes(sand,records){
  }
  function priceRoute(){
   const costs=quote?records[activeSite.label].map(quote):[];
+  const limits=sandLimits(activeSite.label);
   const delivery=delivered(activeSite.label),pending=!delivery&&prices.has(activeSite.label);
   const cost=costs[option];
   $('jobSummary').hidden=!loads&&!quote;
   $('jobSummary').textContent=(delivery?'Delivered':'Haul only')+(loads?' · '+job:' · Full load');
-  $('jobSavings').textContent=delivery?savings(delivery,true):pending?'Complete prices and haul inputs to compare delivery.':loads&&cost?savings(costs):'';
+  $('jobSavings').textContent=delivery?savings(delivery,true):limits?'Enter pickup quotes to compare delivered costs.':pending?'Complete prices and haul inputs to compare delivery.':loads&&cost?savings(costs):'';
   $('jobSavings').hidden=!$('jobSavings').textContent;
   $('routeCost').textContent=cost?(delivery?'Haul · ':'')+cost.load+'/load · '+cost.billed:'Delivered cost calculator';
   $('costAction').textContent=delivery?'Edit prices':cost?'Sand prices':'Set rates';
@@ -1589,8 +1662,15 @@ function installRoutes(sand,records){
     }
     if(displayed.profit)b.append(profitNote(displayed.profit));
     if(displayed.target)b.append(targetNote(displayed.target));
+    if(limits)b.append(limitNote(limits[i]));
    }
   });
+ }
+ function limitNote(limit){
+  const note=document.createElement('small');
+  note.className='profitNote limitNote';
+  note.textContent=limit.text.startsWith('$')?'Max sand '+limit.text+'/ton':limit.text;
+  return note;
  }
  function profitNote(profit){
   const note=document.createElement('small');
@@ -1618,12 +1698,12 @@ function installRoutes(sand,records){
     (records[s.label][0].gap>2?' · Over 2 mi from marker':'');
    const first=records[s.label][0];
    name.append(line);mi.textContent=first.miles.toFixed(1)+' mi';
-   const delivery=delivered(s.label);
-   if(quote&&(loads||delivery)){
+   const delivery=delivered(s.label),limits=sandLimits(s.label);
+   if(quote&&(loads||delivery||limits)){
     card.className='projectQuote';
     const costs=delivery||records[s.label].map(quote);
     line.textContent+=(delivery?' · Delivered':' · Haul only');
-    mi.textContent=delivery?savings(costs,true):prices.has(s.label)?'Delivered comparison incomplete':savings(costs);
+    mi.textContent=delivery?savings(costs,true):limits?'Pickup quotes optional':prices.has(s.label)?'Delivered comparison incomplete':savings(costs);
     card.append(name,mi);
     costs.forEach((cost,i)=>{
      const origin=document.createElement('span'),label=document.createElement('small');
@@ -1631,12 +1711,13 @@ function installRoutes(sand,records){
      origin.append(label,loads?cost.total:cost.ton+'/ton');
      if(cost.profit)origin.append(profitNote(cost.profit));
      if(cost.target)origin.append(targetNote(cost.target));
+     if(limits)origin.append(limitNote(limits[i]));
      card.append(origin);
     });
    }else{
     card.append(name,mi);
    }
-   if(quote&&!loads&&!delivery){
+   if(quote&&!loads&&!delivery&&!limits){
     const miles=document.createElement('small');
     miles.textContent=mi.textContent+' one way';
     mi.textContent=quote(first).ton+'/ton';mi.append(miles);
