@@ -801,7 +801,27 @@ dialog p{font-size:14px}
 #routeList section{padding-top:6px}
 #haulCalc{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:10px}
 .costHead,.returnField,#routePanel #editCost{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.costHead h3{font-size:16px}
+.costHead h3{font-size:16px;line-height:1.2}
+#sourcePricing{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+#sourcePricing>label{font-size:13px;font-weight:600}
+#priceProject{display:block;max-width:100%;width:100%;margin-top:5px;padding:0 6px;font-size:16px;text-overflow:ellipsis}
+#priceFields{margin-top:9px}
+#priceHint{font-size:12px;margin:6px 0}
+#priceFields:has([aria-invalid=true]) #priceHint{color:#ffba79}
+#deliveryResults{font-size:13px;font-variant-numeric:tabular-nums}
+#deliveryResults>div{display:grid;grid-template-columns:1fr 1.2fr 1.2fr;gap:6px;padding:3px 0}
+#deliveryResults span{min-width:0;overflow-wrap:anywhere;text-align:right}
+#deliveryResults span:first-child{text-align:left}
+#deliveryResults>div:first-child{border-bottom:1px solid var(--line);color:var(--muted);font-size:12px}
+#deliveryResults>div:nth-last-of-type(-n+2){font-weight:650}
+#deliveryResults>strong{display:block;margin:6px 0 8px;background:#113738;color:var(--mint);padding:8px;border-radius:7px;text-align:center;overflow-wrap:anywhere}
+#viewPriced{width:100%;font-size:13px;min-height:36px}
+#clearCost{white-space:nowrap}
+@media(max-width:370px){
+ #deliveryResults{font-size:12px}
+ #deliveryResults>div{grid-template-columns:0.82fr 1.1fr 1.1fr;gap:3px}
+ #priceProject{font-size:14px}
+}
 #clearCost{border:none;background:transparent;color:var(--mint);font-size:13px;padding:0 5px}
 .costFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #loadCount{align-self:end;color:var(--mint);font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -817,7 +837,7 @@ dialog p{font-size:14px}
 .returnField{justify-content:flex-start;cursor:pointer;font-size:13px;min-height:40px;margin-top:3px}
 .returnField input{flex:none}
 #costHint,#routeBasis{font-size:12px;margin:0}
-#haulCalc:has([aria-invalid=true]) #costHint{color:#ffba79}
+#haulCalc:has(> .costFields [aria-invalid=true]) #costHint{color:#ffba79}
 #currentCost,#routePanel #editCost{background:#113738;color:var(--mint);font-size:13px;font-weight:600;padding:8px 10px;border-radius:8px;text-align:left;margin-top:8px;overflow-wrap:anywhere}
 #routePanel #editCost{width:100%;border-color:#3a7069}
 #costAction{color:#fff;font-size:12px;flex:none}
@@ -1290,7 +1310,7 @@ function installRoutes(sand,records){
  chooser.id='routeList';chooser.setAttribute('aria-labelledby','routeTitle');
  chooser.innerHTML='<div class="dcHeader"><h2 id="routeTitle">Truck routes</h2><button id="routeClose">Done</button></div>'+
   `<section><div id="haulCalc">
-   <div class="costHead"><h3>Haul cost calculator</h3><button id="clearCost">Clear</button></div>
+   <div class="costHead"><h3>Delivered cost calculator</h3><button id="clearCost">Clear all</button></div>
    <div class="costFields">
     <label>USD per mile<input id="mileRate" inputmode="decimal" autocomplete="off" placeholder="e.g. 4.00" aria-describedby="costHint"></label>
     <label>US tons per truck<input id="loadTons" inputmode="decimal" autocomplete="off" placeholder="e.g. 20" aria-describedby="costHint"></label>
@@ -1299,6 +1319,19 @@ function installRoutes(sand,records){
    </div>
    <label class="returnField"><input id="chargeReturn" type="checkbox" checked> Include return at the same miles and rate</label>
    <p id="costHint" role="status"></p>
+   <div id="sourcePricing">
+    <label for="priceProject">Sand prices · USD per US ton</label>
+    <select id="priceProject"><option value="">Choose a project to price sand</option></select>
+    <div id="priceFields" hidden>
+     <div class="costFields">
+      <label><span id="originOne"></span><input id="sandPrice1" inputmode="decimal" autocomplete="off" placeholder="Price per ton" aria-describedby="priceHint"></label>
+      <label><span id="originTwo"></span><input id="sandPrice2" inputmode="decimal" autocomplete="off" placeholder="Price per ton" aria-describedby="priceHint"></label>
+     </div>
+     <p id="priceHint" role="status"></p>
+     <div id="deliveryResults" aria-live="polite"></div>
+     <button id="viewPriced">View project on map</button>
+    </div>
+   </div>
    <div id="currentCost" aria-live="polite" hidden></div>
   </div>
   <p id="routeBasis"></p>`+
@@ -1319,7 +1352,8 @@ function installRoutes(sand,records){
   '<p>STRATA samples Census 2024 secondary roads inside mapped gold sand units. It tests distinct nearby origins on the Texas road network and keeps up to two one-way examples per project. Examples can extend beyond 50 miles. The rings measure straight-line proximity to geology. Route mileage uses the road network between A and B only. The remaining offset to the rounded campus marker is excluded.</p>'+
   '<p>Road points do not establish mine entrances, loading areas, sand availability or site access. Actual haul distances require verified pickup and delivery gates. Road miles exclude the return trip and live traffic.</p>'+
   '<h3>Haul cost per US short ton</h3><p>Multiply one-way road miles by the rate per truck-mile. Double that amount only if billing an equal return. Divide by truck payload for the full-load price per ton. The return is an assumption. Payload changes pricing only and does not adjust the truck route or verify load limits. Allow separately for gate access, waiting, tolls, material and other charges outside your rate.</p>'+
-  '<p>Truckloads equal total tons divided by payload, rounded up. A partial last load costs a full trip. Each origin assumes it supplies the entire order. Total haul cost uses the unrounded trip charge times truckloads. Savings compare the two displayed totals for the same project.</p></div>');
+  '<p>Truckloads equal total tons divided by payload, rounded up. A partial last load costs a full trip. Each origin assumes it supplies the entire order. Total haul cost uses the unrounded trip charge times truckloads.</p>'+
+  '<h3>Delivered cost</h3><p>Enter a pickup price for each origin, excluding freight. Sand costs cover only the tons ordered. Delivered cost adds sand and hauling, each rounded to cents. The delivered average divides that sum by ordered tons. Savings compare the two displayed amounts for the same project. Without an order size the calculator compares per-ton costs assuming a full truck. Prices are your estimates, kept in this tab until cleared or refreshed. Verify availability and any extra fees.</p></div>');
  $('details').prepend($('close'));
  document.querySelector('.credit').innerHTML='STRATA · USGS · Census · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>';
  // Keep the inputs in this tab only. Scale before multiplying to avoid
@@ -1338,11 +1372,68 @@ function installRoutes(sand,records){
  }
  // A project can exceed the safe integer range in ten-thousandths of a dollar.
  const dollars=cents=>'$'+number.format(cents/100n)+'.'+String(cents%100n).padStart(2,'0');
- function savings(costs){
+ function savings(costs,delivered=false){
   if(costs.length<2)return '';
   const [a,b]=costs.map(c=>c.cents);
-  if(a===b)return 'Same haul cost for both origins';
-  return a<b?'Origin 1 saves '+dollars(b-a):'Origin 2 saves '+dollars(a-b);
+  if(a===b)return delivered?'Same delivered cost for both origins':'Same haul cost for both origins';
+  return (a<b?'Origin 1 saves '+dollars(b-a):'Origin 2 saves '+dollars(a-b))+(delivered&&!loads?'/ton':'');
+ }
+ // Origin numbers refer to different road points at each project.
+ const prices=new Map(),inputs=[$('sandPrice1'),$('sandPrice2')];
+ const selected=()=>rows.find(s=>s.label===$('priceProject').value);
+ const rounded=(n,d)=>(n+d/2n)/d;
+ function readPrice(raw){
+  const value=raw.trim();
+  if(!value)return null;
+  return /^(?:\d{1,5}(?:\.\d{0,3})?|\.\d{1,3})$/.test(value)?BigInt(Math.round(Number(value)*1000)):undefined;
+ }
+ function selectPrices(label){
+  $('priceProject').value=label;
+  const site=selected();
+  $('priceFields').hidden=!site;
+  inputs.forEach((input,i)=>{
+   input.value=prices.get(label)?.[i]??'';
+   input.removeAttribute('aria-invalid');
+   if(!site)return;
+   const r=records[label][i];
+   input.parentNode.hidden=!r;
+   input.previousElementSibling.textContent=r?'Origin '+(i+1)+' · '+r.miles.toFixed(1)+' mi':'';
+  });
+ }
+ function delivered(label){
+  if(!quote||!prices.has(label)||$('totalTons').getAttribute('aria-invalid')==='true')return null;
+  const values=prices.get(label).map(readPrice);
+  if(values.some(v=>v==null)||records[label].length!==2)return null;
+  return records[label].map((r,i)=>quote(r).withSand(values[i]));
+ }
+ function showPrices(){
+  const site=selected(),box=$('deliveryResults');
+  box.replaceChildren();
+  if(!site)return;
+  const values=inputs.map(input=>{
+   const value=readPrice(input.value);
+   input.setAttribute('aria-invalid',String(value===undefined));
+   return value;
+  });
+  const costs=delivered(site.label);
+  $('priceHint').textContent=values.includes(undefined)?'Use 0 to 99,999.999 without currency symbols or commas.':
+   values.includes(null)?'Enter both pickup prices before freight. Use 0 only if sand is free.':
+   !costs?'Check the trucking inputs above to compare delivered costs.':
+   loads?'Delivery includes sand and haul for the order.':'Full-load estimate per ton. Add total tons for order costs.';
+  if(!costs)return;
+  function row(label,cells){
+   const line=document.createElement('div');
+   for(const value of [label,...cells]){
+    const cell=document.createElement('span');cell.textContent=value;line.append(cell);
+   }
+   box.append(line);
+  }
+  row(loads?'Order costs':'Per ton',['Origin 1','Origin 2']);
+  if(loads)row('Sand',costs.map(c=>c.sand));
+  row('Haul',costs.map(c=>c.haul));
+  if(loads)row('Delivered',costs.map(c=>c.total));
+  row('Delivered / ton',costs.map(c=>c.ton));
+  const result=document.createElement('strong');result.textContent=savings(costs,true);box.append(result);
  }
  let quote=null,loads=0,job='';
  function calculate(){
@@ -1352,7 +1443,7 @@ function installRoutes(sand,records){
   const count=number.format(loads)+(loads===1?' truckload':' truckloads');
   const partial=loads?total%tons:0;
   job=tonnage(total)+' · '+count;
-  if(partial)job+=' · Last load '+tonnage(partial)+' billed in full';
+  if(partial)job+=' · Last load '+tonnage(partial)+' billed in full for haul';
   $('loadCount').textContent=loads?count:'';
   if(loads){
    const detail=document.createElement('small');
@@ -1365,18 +1456,28 @@ function installRoutes(sand,records){
    const amount=tenths*rate;
    const billed=(tenths/10).toFixed(1)+(legs===2?' mi round trip':' mi one way');
    const cents=(BigInt(amount)*BigInt(loads)+50n)/100n;
-   return {billed,load:usd.format(amount/10000),ton:usd.format(amount/(10*tons)),partial,cents,total:dollars(cents)};
+   function withSand(price){
+    if(!loads){
+     // Add the unrounded full-load freight rate to the sand price before rounding.
+     const perTon=rounded(BigInt(amount)*100n+price*BigInt(tons),10n*BigInt(tons));
+     return {cents:perTon,ton:dollars(perTon),haul:usd.format(amount/(10*tons))};
+    }
+    const sand=rounded(price*BigInt(total),10000n),sum=sand+cents;
+    return {cents:sum,sand:dollars(sand),haul:dollars(cents),total:dollars(sum),
+     ton:dollars(rounded(sum*1000n,BigInt(total)))};
+   }
+   return {billed,load:usd.format(amount/10000),ton:usd.format(amount/(10*tons)),partial,cents,total:dollars(cents),withSand};
   }:null;
-  const invalid=$('haulCalc').querySelector('[aria-invalid=true]');
+  const invalid=$('haulCalc').querySelector(':scope > .costFields [aria-invalid=true]');
   $('costHint').textContent=invalid===$('totalTons')?'Use a positive total up to 999,999,999.999 US tons.':
    invalid?'Use positive numbers with up to 5 whole digits and 3 decimal places.':
    loads&&!rate?'Enter USD per mile for costs. A partial load costs a full trip.':
-   loads?(legs===2?'Round trip':'One way')+' · Partial loads cost a full trip. Haul only, before extra fees.':
-   quote?(legs===2?'Round trip':'One way')+' · Haul only. Excludes gate access and extra fees.':
+   loads?(legs===2?'Round trip':'One way')+' · Partial loads cost a full trip. Extra fees excluded.':
+   quote?(legs===2?'Round trip':'One way')+' · Excludes gate access and extra fees.':
    'Enter rate and sand payload for prices. Add total tons for truckloads and savings.';
-  $('routeBasis').textContent=quote&&loads?'Total haul by origin · One-way road miles between approximate points. Gates unverified.':
-   'Shortest example per project · One-way road miles between approximate points. Gates unverified.';
-  $('currentCost').hidden=!active()||!quote;
+  showPrices();
+  $('routeBasis').textContent='Haul only unless marked delivered. One-way road miles between approximate points. Gates unverified.';
+  $('currentCost').hidden=!active()||!quote||prices.has(activeSite.label)||selected()!==activeSite;
   if(active()){
    priceRoute();
    if(quote){
@@ -1389,22 +1490,24 @@ function installRoutes(sand,records){
  }
  function priceRoute(){
   const costs=quote?records[activeSite.label].map(quote):[];
+  const delivery=delivered(activeSite.label),pending=!delivery&&prices.has(activeSite.label);
   const cost=costs[option];
-  $('jobSummary').hidden=!loads;
-  $('jobSummary').textContent=loads?job:'';
-  $('jobSavings').textContent=loads&&cost?savings(costs):'';
+  $('jobSummary').hidden=!loads&&!quote;
+  $('jobSummary').textContent=(delivery?'Delivered':'Haul only')+(loads?' · '+job:' · Full load');
+  $('jobSavings').textContent=delivery?savings(delivery,true):pending?'Complete prices and haul inputs to compare delivery.':loads&&cost?savings(costs):'';
   $('jobSavings').hidden=!$('jobSavings').textContent;
-  $('routeCost').textContent=cost?cost.load+'/load · '+cost.billed:'Haul cost calculator';
-  $('costAction').textContent=cost?'Edit':'Set rate';
+  $('routeCost').textContent=cost?(delivery?'Haul · ':'')+cost.load+'/load · '+cost.billed:'Delivered cost calculator';
+  $('costAction').textContent=delivery?'Edit costs':cost?'Sand prices':'Set rates';
   [...$('routeChoices').children].forEach((b,i)=>{
    const r=records[activeSite.label][i];
    b.textContent='Origin '+(i+1)+' · '+r.miles.toFixed(1)+' mi';
    if(quote){
     const price=document.createElement('strong');
-    price.textContent=costs[i].ton+'/ton'+(costs[i].partial?' (full load)':'');b.append(price);
+    const displayed=delivery?.[i]??costs[i];
+    price.textContent=displayed.ton+'/ton'+(displayed.partial?' (full load)':'');b.append(price);
     if(loads){
      const sum=document.createElement('strong');
-     sum.textContent=costs[i].total+' total';b.append(sum);
+     sum.textContent=displayed.total+' total';b.append(sum);
     }
    }
   });
@@ -1423,20 +1526,22 @@ function installRoutes(sand,records){
     (records[s.label][0].gap>2?' · Over 2 mi from marker':'');
    const first=records[s.label][0];
    name.append(line);mi.textContent=first.miles.toFixed(1)+' mi';
-   if(quote&&loads){
+   const delivery=delivered(s.label);
+   if(quote&&(loads||delivery)){
     card.className='projectQuote';
-    const costs=records[s.label].map(quote);
-    mi.textContent=savings(costs);
+    const costs=delivery||records[s.label].map(quote);
+    line.textContent+=(delivery?' · Delivered':' · Haul only');
+    mi.textContent=delivery?savings(costs,true):prices.has(s.label)?'Delivered comparison incomplete':savings(costs);
     card.append(name,mi);
     costs.forEach((cost,i)=>{
      const origin=document.createElement('span'),label=document.createElement('small');
      label.textContent='Origin '+(i+1)+' · '+records[s.label][i].miles.toFixed(1)+' mi';
-     origin.append(label,cost.total);card.append(origin);
+     origin.append(label,loads?cost.total:cost.ton+'/ton');card.append(origin);
     });
    }else{
     card.append(name,mi);
    }
-   if(quote&&!loads){
+   if(quote&&!loads&&!delivery){
     const miles=document.createElement('small');
     miles.textContent=mi.textContent+' one way';
     mi.textContent=quote(first).ton+'/ton';mi.append(miles);
@@ -1446,6 +1551,12 @@ function installRoutes(sand,records){
   if(!options.length)$('routeRows').textContent='No matching routes. Check the search, map and project filters. Town and county references are excluded.';
  }
  function open(){
+  const previous=$('priceProject').value;
+  $('priceProject').length=1;
+  for(const s of rows.filter(available).sort((a,b)=>a.label.localeCompare(b.label))){
+   $('priceProject').add(new Option(s.label+' · '+s.county,s.label));
+  }
+  selectPrices(activeSite?.label||previous);
   $('routeQuery').value='';calculate();chooser.showModal();chooser.scrollTop=0;
  }
  function sync(current){
@@ -1462,7 +1573,8 @@ function installRoutes(sand,records){
  function pick(s){
   if(!available(s))return;
   close();select(s.county);sand.haul.locate(s,true);
-  activeSite=s;option=0;
+  const delivery=delivered(s.label);
+  activeSite=s;option=delivery&&delivery[1].cents<delivery[0].cents?1:0;
   $('county').hidden=true;$('card').classList.add('routing');$('map').classList.add('routing');
   $('routePanel').hidden=false;
   $('routeName').textContent=s.label+' · '+s.county+' County';
@@ -1519,8 +1631,22 @@ function installRoutes(sand,records){
   }
   ctx.restore();
  }
- $('haulCalc').oninput=calculate;
+ $('priceProject').onchange=()=>{selectPrices($('priceProject').value);calculate()};
+ $('viewPriced').onclick=()=>{
+  const site=selected();
+  if(site){chooser.close();pick(site)}
+ };
+ $('haulCalc').oninput=e=>{
+  if(e.target===$('priceProject'))return;
+  if(inputs.includes(e.target)){
+   const label=$('priceProject').value,raw=inputs.map(el=>el.value.trim());
+   if(raw.some(Boolean))prices.set(label,raw);
+   else prices.delete(label);
+  }
+  calculate();
+ };
  $('clearCost').onclick=()=>{
+  prices.clear();selectPrices($('priceProject').value);
   $('mileRate').value=$('loadTons').value=$('totalTons').value='';$('chargeReturn').checked=true;
   calculate();$('mileRate').focus();
  };
