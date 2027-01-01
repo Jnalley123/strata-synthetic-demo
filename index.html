@@ -806,7 +806,26 @@ dialog p{font-size:14px}
 #sourcePricing>label{font-size:13px;font-weight:600}
 #priceProject{display:block;max-width:100%;width:100%;margin-top:5px;padding:0 6px;font-size:16px;text-overflow:ellipsis}
 #priceFields{margin-top:9px}
-#extraHint{grid-column:1/-1;margin:0;font-size:12px;line-height:1.4;color:var(--muted)}
+#sourceCosts{grid-column:1/-1;border-block:1px solid var(--line);padding:3px 0}
+#sourceCosts summary{cursor:pointer;font-size:14px;font-weight:650;color:var(--mint);padding:8px 0}
+#extraHint{margin:0 0 6px;font-size:12px;line-height:1.4;color:var(--muted)}
+#costLines{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+#costLines th,#costLines td{padding:4px 0 4px 8px;text-align:right;overflow-wrap:anywhere}
+#costLines th:first-child{text-align:left;width:29%;padding-left:0}
+#costLines th{font-weight:600}
+#costLines thead{color:var(--muted);font-size:12px}
+#costLines input{margin:0;padding:7px;text-align:right}
+#costLines output:not(:empty){display:block;margin-top:2px;color:var(--muted);font-size:12px}
+#costLines output.invalid{color:#ffba79}
+#costLines tfoot{color:var(--mint);border-top:1px solid var(--line);font-weight:650}
+#costLines tfoot tr:last-child>*{padding-bottom:7px}
+@media(max-width:370px){
+ #costLines{font-size:12px}
+ #costLines th:first-child{width:30%}
+ #costLines td,#costLines th{padding:2px 0 2px 4px}
+ #sourceCosts summary{padding:6px 0}
+ #costLines output:not(:empty){font-size:11px}
+}
 #priceHint{font-size:12px;margin:6px 0}
 #priceFields:has([aria-invalid=true]) #priceHint{color:#ffba79}
 #sandLimits:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px;gap:6px 12px;background:#113738;border:1px solid #32665e;border-radius:9px;margin:9px 0}
@@ -1331,6 +1350,16 @@ function installRoutes(sand,records){
  const available=s=>sand.haul.eligible(s)&&!!records[s.label]?.length;
  const route=()=>records[activeSite.label][option];
  const active=()=>!!activeSite;
+ const categories=['Excavation','Loading','Processing','Royalties'];
+ const itemId=(name,i)=>name.toLowerCase()+(i+1);
+ const itemRows=categories.map(name=>{
+  const cells=[0,1].map(i=>{
+   const id=itemId(name,i);
+   return '<td><input id="'+id+'" aria-label="'+name+' per US ton for Origin '+(i+1)+'" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="extraHint priceHint">'+
+    '<output id="'+id+'Total" for="'+id+' totalTons" aria-label="'+name+' project total for Origin '+(i+1)+'"></output></td>';
+  });
+  return '<tr><th scope="row">'+name+'</th>'+cells.join('')+'</tr>';
+ }).join('');
  const chooser=document.createElement('dialog');
  chooser.id='routeList';chooser.setAttribute('aria-labelledby','routeTitle');
  chooser.innerHTML='<div class="dcHeader"><h2 id="routeTitle">Truck routes</h2><button id="routeClose">Done</button></div>'+
@@ -1351,9 +1380,18 @@ function installRoutes(sand,records){
      <div class="costFields">
       <label><span id="originOne"></span><input id="sandPrice1" inputmode="decimal" autocomplete="off" placeholder="Pickup quote" aria-describedby="priceHint"></label>
       <label><span id="originTwo"></span><input id="sandPrice2" inputmode="decimal" autocomplete="off" placeholder="Pickup quote" aria-describedby="priceHint"></label>
-      <label>Added costs / ton<input id="extraCost1" aria-label="Added costs per US ton for Origin 1" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="extraHint priceHint"></label>
-      <label>Added costs / ton<input id="extraCost2" aria-label="Added costs per US ton for Origin 2" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="extraHint priceHint"></label>
-      <p id="extraHint">Total excavation, loading, processing and royalties for each origin. Exclude costs already in the quote or freight. Blank means $0.</p>
+      <details id="sourceCosts" open>
+       <summary>Additional costs by source</summary>
+       <p id="extraHint">Enter USD per US ton. Skip costs already in the quote or freight. Blank means $0.</p>
+       <table id="costLines" aria-label="Additional costs by origin">
+        <thead><tr><th scope="col">USD / ton</th><th scope="col">Origin 1</th><th scope="col">Origin 2</th></tr></thead>
+        <tbody>${itemRows}</tbody>
+        <tfoot>
+         <tr><th scope="row">Added / ton</th><td id="rateTotal1"></td><td id="rateTotal2"></td></tr>
+         <tr id="orderCostRow"><th scope="row">Project total</th><td id="orderTotal1"></td><td id="orderTotal2"></td></tr>
+        </tfoot>
+       </table>
+      </details>
       <label class="saleField">Selling price / ton
        <input id="sellPrice" inputmode="decimal" autocomplete="off" placeholder="Optional · USD" aria-describedby="priceHint">
       </label>
@@ -1388,7 +1426,7 @@ function installRoutes(sand,records){
   '<p>Road points do not establish mine entrances, loading areas, sand availability or site access. Actual haul distances require verified pickup and delivery gates. Road miles exclude the return trip and live traffic.</p>'+
   '<h3>Haul cost per US short ton</h3><p>Multiply one-way road miles by the rate per truck-mile. Double that amount only if billing an equal return. Divide by truck payload for the full-load price per ton. The return is an assumption. Payload changes pricing only and does not adjust the truck route or verify load limits. Allow separately for gate access, waiting, tolls, material and other charges outside your rate.</p>'+
   '<p>Truckloads equal total tons divided by payload, rounded up. A partial last load costs a full trip. Each origin assumes it supplies the entire order. Total haul cost uses the unrounded trip charge times truckloads.</p>'+
-  '<h3>Delivered cost</h3><p>Enter a pickup price for each origin, excluding freight. Sand costs cover only the tons ordered. Enter one combined added cost per US ton at each origin. Include only costs outside the pickup quote and freight rate. Sand and added costs apply to actual tons ordered, including a partial final load. Delivered cost adds sand, added costs and freight, each rounded to cents for the order. The delivered average divides that sum by ordered tons. Savings compare the two displayed amounts for the same project. Without an order size the calculator compares per-ton costs assuming a full truck. Prices are your estimates, kept in this tab until cleared or refreshed. Verify availability and any extra fees.</p></div>');
+  '<h3>Delivered cost</h3><p>Enter a pickup price for each origin, excluding freight. Sand costs cover only the tons ordered. Enter excavation, loading, processing and royalties separately in USD per US ton for each origin. Each project line is rounded to cents before the lines are added. Include only costs outside the pickup quote and freight rate. Sand and added costs apply to actual tons ordered, including a partial final load. Delivered cost adds sand, the four source costs and freight. The delivered average divides that sum by ordered tons. Savings compare the two displayed amounts for the same project. Without an order size the calculator compares per-ton costs assuming a full truck. Prices are your estimates, kept in this tab until cleared or refreshed. Verify availability and any extra fees.</p></div>');
  $('truckNotes').insertAdjacentHTML('beforeend','<h3>Estimated gross profit</h3><p>Both origins use the same delivered selling price. Sales revenue covers the actual tons ordered. Estimated gross profit subtracts sand, freight and entered additional costs from sales revenue. Divide profit by tons sold for profit per ton, or by revenue for gross margin. Zero revenue has no defined margin. Without a quantity, per-ton figures assume a full truck. Expenses outside the entered prices and rates are excluded.</p>');
  $('truckNotes').insertAdjacentHTML('beforeend','<h3>Target gross margin</h3><p>Enter a percentage from 0 to 99.99 for this project. The required delivered price is the lowest whole-cent price per US ton that meets the target. Margin is profit divided by sales revenue. A 25% target leaves 75% of revenue to cover delivered costs.</p><p>With an order size, the calculation uses actual tons sold, full-trip billing for partial loads and revenue rounded to cents. Without an order size it uses full-load cost per ton. The current price is checked before rounding the margin for display.</p>');
  $('truckNotes').insertAdjacentHTML('beforeend','<h3>Maximum sand purchase price</h3><p>Enter the delivered selling price and target gross margin to calculate the highest pickup price per US ton at each origin. The calculator reserves the target profit from revenue, then subtracts freight and the added costs for that origin. Without a quantity it assumes a full truck. For an order it uses actual tons, full trips and invoices rounded to cents. Prices are capped at the highest whole cent that meets the target. A zero limit requires free sand. If freight and added costs exceed the budget, no pickup price works. Allow for costs outside your inputs before making an offer.</p>');
@@ -1461,10 +1499,37 @@ function installRoutes(sand,records){
   if(!value)return null;
   return /^(?:\d{1,5}(?:\.\d{0,3})?|\.\d{1,3})$/.test(value)?BigInt(Math.round(Number(value)*1000)):undefined;
  }
+ // Rates are thousandths of a dollar. Round each order line once, then sum the shown cents.
+ function sourceCosts(raw,i){
+  const lines=categories.map(name=>{
+   const rate=readPrice(raw[itemId(name,i)]||'0');
+   return rate===undefined?null:{rate,cents:rounded(rate*orderQuantity,10000n)};
+  });
+  if(lines.includes(null))return {lines};
+  const rate=lines.reduce((sum,line)=>sum+line.rate,0n);
+  const cents=lines.reduce((sum,line)=>sum+line.cents,0n);
+  return {lines,total:{rate,cents}};
+ }
+ function showSourceCosts(sources){
+  const invalid=$('totalTons').getAttribute('aria-invalid')==='true';
+  $('orderCostRow').hidden=!orderQuantity;
+  $('extraHint').textContent=(invalid?'Correct total tons to see project amounts.':orderQuantity?
+   'Totals under each rate cover '+tonnage(Number(orderQuantity))+'.':
+   'Enter total tons to see project amounts.')+' Skip costs included in pickup or freight. Blanks count as $0.';
+  sources.forEach(({lines,total},i)=>{
+   lines.forEach((line,j)=>{
+    const output=$(itemId(categories[j],i)+'Total');
+    output.textContent=!line?'Check rate':orderQuantity?dollars(line.cents):'';
+    output.classList.toggle('invalid',!line);
+   });
+   $('rateTotal'+(i+1)).textContent=total?unitPrice.format(Number(total.rate)/1000):'—';
+   $('orderTotal'+(i+1)).textContent=orderQuantity&&total?dollars(total.cents):'—';
+  });
+ }
  function projectRates(raw){
   const pickup=[readPrice(raw.sandPrice1),readPrice(raw.sandPrice2)];
-  const extra=[readPrice(raw.extraCost1||'0'),readPrice(raw.extraCost2||'0')];
-  return {pickup,extra,sale:readPrice(raw.sellPrice),margin:readMargin(raw.targetMargin)};
+  const sources=[sourceCosts(raw,0),sourceCosts(raw,1)];
+  return {pickup,sources,extra:sources.map(s=>s.total),sale:readPrice(raw.sellPrice),margin:readMargin(raw.targetMargin)};
  }
  function selectPrices(label){
   $('priceProject').value=label;
@@ -1477,7 +1542,8 @@ function installRoutes(sand,records){
   if(!site)return;
   [$('originOne'),$('originTwo')].forEach((title,i)=>{
    const r=records[label][i];
-   title.parentNode.hidden=$('extraCost'+(i+1)).parentNode.hidden=!r;
+   title.parentNode.hidden=!r;
+   for(const row of $('costLines').rows)row.cells[i+1].hidden=!r;
    title.textContent=r?'Origin '+(i+1)+' · '+r.miles.toFixed(1)+' mi':'';
   });
  }
@@ -1498,7 +1564,7 @@ function installRoutes(sand,records){
    const freight=quote(route,extra[i]),max=freight.maxSand(sale,margin);
    const price=pickup[i];
    if(max===null)return {text:'Zero revenue',detail:'Margin undefined',warn:true};
-   if(max<0n)return {text:extra[i]?'Costs too high':'Haul too high',detail:'Even with free sand',warn:true};
+   if(max<0n)return {text:extra[i].rate?'Costs too high':'Haul too high',detail:'Even with free sand',warn:true};
    const result={text:dollars(max),detail:max===0n?'Free sand only':''};
    if(price!=null){
     // A supplier can quote fractions of a cent. Compare those at their full precision.
@@ -1542,7 +1608,8 @@ function installRoutes(sand,records){
    const value=input===$('targetMargin')?readMargin(input.value):readPrice(input.value);
    input.setAttribute('aria-invalid',String(value===undefined));
   });
-  const {pickup:values,extra,sale,margin}=projectRates(raw),costs=delivered(site.label);
+  const {pickup:values,sources,extra,sale,margin}=projectRates(raw),costs=delivered(site.label);
+  showSourceCosts(sources);
   $('priceHint').textContent=margin===undefined?'Enter a target margin from 0 to 99.99% with up to two decimal places.':
    extra.includes(undefined)?'Use nonnegative added costs with up to 5 whole digits and 3 decimal places.':
    values.includes(undefined)?'Use 0 to 99,999.999 without currency symbols or commas.':
@@ -1585,10 +1652,11 @@ function installRoutes(sand,records){
   }
   const result=document.createElement('strong');result.textContent=savings(costs,true);box.append(result);
  }
- let quote=null,loads=0,job='';
+ let quote=null,loads=0,job='',orderQuantity=0n;
  function calculate(){
   const rate=thousandths($('mileRate')),tons=thousandths($('loadTons'));
   const total=thousandths($('totalTons'));
+  orderQuantity=BigInt(total);
   loads=tons&&total?Math.ceil(total/tons):0;
   const count=number.format(loads)+(loads===1?' truckload':' truckloads');
   const partial=loads?total%tons:0;
@@ -1601,13 +1669,11 @@ function installRoutes(sand,records){
    $('loadCount').append(detail);
   }
   const legs=$('chargeReturn').checked?2:1;
-  quote=rate&&tons?(r,extra=0n)=>{
+  quote=rate&&tons?(r,{rate:extra=0n,cents:added=0n}={})=>{
    const tenths=Math.round(r.miles*10)*legs;
    const amount=tenths*rate;
    const billed=(tenths/10).toFixed(1)+(legs===2?' mi round trip':' mi one way');
    const cents=(BigInt(amount)*BigInt(loads)+50n)/100n;
-   // Freight is charged per trip. Source costs use just the quantity purchased.
-   const added=rounded(extra*BigInt(total),10000n);
    function maxSand(sale,margin){
     const share=10000n-margin;
     if(loads){
